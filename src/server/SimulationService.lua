@@ -40,10 +40,10 @@ local scenarios = {
 		valves = {V1 = true, V2 = true, V3 = true, V4 = false, V5 = false, V6 = false},
 	},
 	bypass = {
-		title = "05 · Operación por bypass",
-		detail = "El bypass puentea ambos reguladores: la presión de entrada llega sin regular.",
-		objective = "La derivación no regula presión. Sigue P3, evita superar 20 PSI y conserva aislada la línea principal.",
-		separator = 220, worker = 220, outlet = 220,
+		title = "05 · Respaldo por bypass",
+		detail = "La línea de reguladores falló. El bypass da una ruta de respaldo con control manual.",
+		objective = "Aísla V2, abre V4 y ajusta V5 a 90°: P3 debe quedar en 20 PSI. Por encima de 90° hay sobrepresión.",
+		separator = 220, worker = 0, outlet = 20, bypassAngle = 90,
 		valves = {V1 = true, V2 = false, V3 = true, V4 = true, V5 = true, V6 = false},
 	},
 }
@@ -55,7 +55,7 @@ local valveNames = {
 	V2 = "V2 · Línea trabajador/monitor",
 	V3 = "V3 · Salida al municipio",
 	V4 = "V4 · Entrada bypass",
-	V5 = "V5 · Salida bypass",
+	V5 = "V5 · Control giratorio bypass",
 	V6 = "Alivio de sobrepresión · 250 PSI",
 }
 
@@ -75,6 +75,11 @@ local function currentValve(id)
 	return part ~= nil and part:GetAttribute("ValveOpen") == true
 end
 
+local function currentBypassAngle()
+	local part = valveParts.V5
+	return part and (part:GetAttribute("ValveAngle") or 0) or 0
+end
+
 local function writeState()
 	for id in pairs(valveNames) do
 		state:SetAttribute("Valve_" .. id, currentValve(id))
@@ -91,8 +96,16 @@ local function writeState()
 	elseif activeScenario == "dualFailure" then
 		alarm = currentValve("V3") and "FALLA DOBLE · CIERRE INMEDIATO DE V3" or "SALIDA AISLADA · OPERACIÓN SUSPENDIDA"
 		alarmLevel = "Critical"
-	elseif activeScenario == "bypass" and currentValve("V4") and currentValve("V5") then
-		alarm = "BYPASS SIN REGULACIÓN · VIGILA P3"
+	elseif activeScenario == "bypass" and currentValve("V2") then
+		alarm = "FALLA PRINCIPAL SIN AISLAR · CIERRA V2"
+		alarmLevel = "Critical"
+	elseif activeScenario == "bypass" and currentValve("V4") and currentBypassAngle() > 90 then
+		alarm = string.format("SOBREPRESIÓN EN BYPASS · V5 A %d°", currentBypassAngle())
+		alarmLevel = "Critical"
+	elseif activeScenario == "bypass" and currentValve("V4") and currentBypassAngle() == 90 and currentValve("V3") then
+		alarm = "BYPASS EN RANGO · V5 A 90° · P3 20 PSI"
+	elseif activeScenario == "bypass" then
+		alarm = "BYPASS SIN CAUDAL · REVISA V4, V5 Y V3"
 		alarmLevel = "Warning"
 	elseif currentValve("V6") then
 		alarm = "ALIVIO ABIERTO · PRESIÓN DEL SEPARADOR EN DESCENSO"
@@ -109,12 +122,32 @@ local function writeState()
 	setNumberAttribute("PressureSeparator", pSeparator)
 	setNumberAttribute("PressureWorker", pWorker)
 	setNumberAttribute("PressureOutlet", pOutlet)
+	state:SetAttribute("BypassAngle", currentBypassAngle())
 	state:SetAttribute("FlowPercent", math.floor(flowPercent + 0.5))
 	state:SetAttribute("Alarm", alarm)
 	state:SetAttribute("AlarmLevel", alarmLevel)
 end
 
+local function setBypassAngle(angle)
+	local part = valveParts.V5
+	if not part then return end
+	local normalized = math.clamp(math.floor(angle / 90 + 0.5) * 90, 0, 360)
+	part:SetAttribute("ValveAngle", normalized)
+	part:SetAttribute("ValveOpen", normalized > 0)
+	local base = valveBaseFrames.V5
+	if base then part.CFrame = base * CFrame.Angles(0, math.rad(normalized), 0) end
+	local prompt = part:FindFirstChild("ValvePrompt")
+	if prompt then
+		prompt.ActionText = normalized == 360 and "Cerrar" or string.format("Girar a %d°", normalized + 90)
+		prompt.ObjectText = valveNames.V5 .. string.format(" · %d°", normalized)
+	end
+end
+
 local function applyValve(id, isOpen)
+	if id == "V5" then
+		setBypassAngle(isOpen and 90 or 0)
+		return
+	end
 	local part = valveParts[id]
 	if not part then return end
 	part:SetAttribute("ValveOpen", isOpen)
@@ -140,6 +173,7 @@ local function setScenario(id)
 	for valveId in pairs(valveNames) do
 		applyValve(valveId, profile.valves[valveId] == true)
 	end
+	setBypassAngle(profile.bypassAngle or (profile.valves.V5 and 90 or 0))
 	writeState()
 end
 
@@ -156,7 +190,12 @@ local function connectValves(model)
 						local character = player.Character
 						local root = character and character:FindFirstChild("HumanoidRootPart")
 						if not root or (root.Position - instance.Position).Magnitude > prompt.MaxActivationDistance + 2 then return end
-						applyValve(id, not currentValve(id))
+						if id == "V5" then
+							local angle = currentBypassAngle()
+						setBypassAngle(angle >= 360 and 0 or angle + 90)
+						else
+							applyValve(id, not currentValve(id))
+						end
 						writeState()
 					end)
 				end
@@ -212,6 +251,7 @@ function SimulationService.Start(model)
 		local workerRouteOpen = currentValve("V2")
 		local townOutletOpen = currentValve("V3")
 		local bypassOpen = currentValve("V4") and currentValve("V5")
+		local bypassAngle = currentBypassAngle()
 		local reliefOpen = currentValve("V6")
 		local mainFlow = inletOpen and workerRouteOpen
 		local bypassFlow = inletOpen and bypassOpen and not workerRouteOpen
@@ -227,8 +267,19 @@ function SimulationService.Start(model)
 
 		local targetWorker = (inletOpen and workerRouteOpen) and profile.worker or 0
 		local targetOutlet = mainFlow and profile.outlet or 0
-		if bypassFlow then targetOutlet = profile.separator end
+		if bypassFlow then
+			if activeScenario == "bypass" then
+				local bypassPressures = {[90] = 20, [180] = 120, [270] = 187, [360] = 250}
+				targetOutlet = bypassPressures[bypassAngle] or 0
+			else
+				targetOutlet = profile.separator
+			end
+		end
 		if activeScenario == "dualFailure" and inletOpen then
+			targetWorker = 250
+			targetOutlet = 250
+		end
+		if activeScenario == "bypass" and mainFlow then
 			targetWorker = 250
 			targetOutlet = 250
 		end

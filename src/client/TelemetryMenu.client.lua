@@ -24,7 +24,7 @@ local scenarios = {
 	{ id = "separatorOverpressure", title = "02 · Sobrepresión del separador", detail = "Observa el alivio didáctico al límite de 250 PSI." },
 	{ id = "workerFailure", title = "03 · Falla del trabajador", detail = "P2 aumenta; el monitor conserva P3 cerca de 20 PSI." },
 	{ id = "dualFailure", title = "04 · Falla de ambos reguladores", detail = "P3 llega a 250 PSI; cierra la salida y suspende." },
-	{ id = "bypass", title = "05 · Operación por bypass", detail = "El bypass entrega presión sin regulación." },
+	{ id = "bypass", title = "05 · Respaldo por bypass", detail = "Aísla V2 y ajusta la válvula rotativa V5 a 90° para entregar 20 PSI." },
 }
 
 local function round(parent, radius)
@@ -224,8 +224,8 @@ local valveDefinitions = {
 	{ id = "V1", title = "V1 · Entrada al sistema", description = "Habilita o aísla la alimentación." },
 	{ id = "V2", title = "V2 · Línea regulada", description = "Aísla trabajador y monitor." },
 	{ id = "V3", title = "V3 · Salida al municipio", description = "Aísla la red de distribución." },
-	{ id = "V4", title = "V4 · Entrada del bypass", description = "Permite entrar a la derivación." },
-	{ id = "V5", title = "V5 · Salida del bypass", description = "Conecta el bypass a la salida." },
+	{ id = "V4", title = "V4 · Aislamiento del bypass", description = "Abre o cierra la alimentación auxiliar." },
+	{ id = "V5", title = "V5 · Válvula rotativa", description = "90°=20, 180°=120, 270°=187, 360°=250 PSI." },
 	{ id = "V6", title = "Alivio del separador", description = "Apertura didáctica a 250 PSI." },
 }
 
@@ -255,8 +255,14 @@ local function refresh()
 	alarm.TextColor3 = alarmLevel == "Critical" and COLORS.red or (alarmLevel == "Warning" and COLORS.amber or COLORS.teal)
 	for id, row in pairs(valveRows) do
 		local isOpen = state:GetAttribute("Valve_" .. id) == true
-		row.status.Text = isOpen and "ABIERTA" or "CERRADA"
-		row.status.TextColor3 = isOpen and COLORS.teal or COLORS.red
+		if id == "V5" then
+			local angle = state:GetAttribute("BypassAngle") or 0
+			row.status.Text = string.format("%d°", angle)
+			row.status.TextColor3 = angle == 90 and COLORS.teal or (angle > 90 and COLORS.red or COLORS.muted)
+		else
+			row.status.Text = isOpen and "ABIERTA" or "CERRADA"
+			row.status.TextColor3 = isOpen and COLORS.teal or COLORS.red
+		end
 	end
 	for id, entry in pairs(scenarioButtons) do
 		local active = id == scenarioId
@@ -266,7 +272,7 @@ local function refresh()
 	end
 end
 
-for _, attributeName in ipairs({"Scenario", "ScenarioTitle", "ScenarioDetail", "Objective", "PressureSeparator", "PressureWorker", "PressureOutlet", "FlowPercent", "Alarm", "AlarmLevel", "Valve_V1", "Valve_V2", "Valve_V3", "Valve_V4", "Valve_V5", "Valve_V6"}) do
+for _, attributeName in ipairs({"Scenario", "ScenarioTitle", "ScenarioDetail", "Objective", "PressureSeparator", "PressureWorker", "PressureOutlet", "BypassAngle", "FlowPercent", "Alarm", "AlarmLevel", "Valve_V1", "Valve_V2", "Valve_V3", "Valve_V4", "Valve_V5", "Valve_V6"}) do
 	state:GetAttributeChangedSignal(attributeName):Connect(refresh)
 end
 refresh()
