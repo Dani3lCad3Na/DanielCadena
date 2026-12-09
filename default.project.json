@@ -1,0 +1,16 @@
+{
+  "name": "GLP Ops Lab",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "GLPShared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "GLPServer": {
+        "$path": "src/server"
+      }
+    }
+  }
+}
