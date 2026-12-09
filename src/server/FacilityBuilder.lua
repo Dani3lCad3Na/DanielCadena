@@ -273,7 +273,7 @@ local function addValve(parent, valveId, name, position, handleColor, handleRota
   handle.CFrame = handle.CFrame * CFrame.Angles(0, 0, math.rad(handleRotation or 0))
   handle:SetAttribute("ValveId", valveId)
   handle:SetAttribute("ValveLabel", name)
-  handle:SetAttribute("ValveOpen", valveId ~= "V3" and valveId ~= "V4" and valveId ~= "V5")
+  handle:SetAttribute("ValveOpen", valveId ~= "V3" and valveId ~= "V5" and valveId ~= "V6")
   if valveId == "V5" then handle:SetAttribute("ValveAngle", 0) end
   local prompt = Instance.new("ProximityPrompt")
   prompt.Name = "ValvePrompt"
@@ -305,6 +305,53 @@ local function addTank(parent, tankNumber, x)
 
   cylinder(parent, "Boca de tanque " .. tankNumber, Vector3.new(x, 7.2, tankZ), Vector3.new(0, 1, 0), 0.42, 0.68, C.Steel, M.Steel)
   cylinder(parent, "Válvula de tanque " .. tankNumber, Vector3.new(x, 7.5, tankZ), Vector3.new(0, 1, 0), 0.24, 0.82, C.RegulatorDark, M.Steel)
+end
+
+local function addTankInfo(parent)
+  local anchor = box(parent, "Punto de información de tanques", Vector3.new(0, 8.1, -19), Vector3.new(0.1, 0.1, 0.1), C.Black, Enum.Material.SmoothPlastic, false)
+  anchor.Transparency = 1
+  anchor.CastShadow = false
+
+  local info = Instance.new("BillboardGui")
+  info.Name = "TanquesInfo"
+  info.Adornee = anchor
+  info.Size = UDim2.fromOffset(224, 62)
+  info.StudsOffset = Vector3.new(0, 0.75, 0)
+  info.MaxDistance = 16
+  info.AlwaysOnTop = true
+  info.Parent = anchor
+
+  local card = Instance.new("Frame")
+  card.Size = UDim2.fromScale(1, 1)
+  card.BackgroundColor3 = Color3.fromRGB(15, 25, 31)
+  card.BackgroundTransparency = 0.08
+  card.Parent = info
+  local corner = Instance.new("UICorner")
+  corner.CornerRadius = UDim.new(0, 9)
+  corner.Parent = card
+
+  local heading = Instance.new("TextLabel")
+  heading.BackgroundTransparency = 1
+  heading.Position = UDim2.fromOffset(9, 5)
+  heading.Size = UDim2.new(1, -18, 0, 18)
+  heading.Font = Enum.Font.GothamBold
+  heading.Text = "TANQUES DE GLP"
+  heading.TextColor3 = Color3.fromRGB(244, 181, 57)
+  heading.TextSize = 11
+  heading.TextXAlignment = Enum.TextXAlignment.Left
+  heading.Parent = card
+
+  local description = Instance.new("TextLabel")
+  description.BackgroundTransparency = 1
+  description.Position = UDim2.fromOffset(9, 24)
+  description.Size = UDim2.new(1, -18, 1, -28)
+  description.Font = Enum.Font.Gotham
+  description.Text = "Almacenan GLP y alimentan el separador."
+  description.TextColor3 = Color3.fromRGB(235, 243, 245)
+  description.TextSize = 9
+  description.TextWrapped = true
+  description.TextXAlignment = Enum.TextXAlignment.Left
+  description.Parent = card
 end
 
 local function buildGround(model)
@@ -388,11 +435,11 @@ local function buildStation(model)
   pipe(model, "Entrada a separador", Vector3.new(-14.8, pipeY, pipeZ), Vector3.new(-12.5, pipeY, pipeZ), 0.52, C.Yellow)
   pipe(model, "Línea principal", Vector3.new(-12.5, pipeY, pipeZ), Vector3.new(20.0, pipeY, pipeZ), 0.55, C.Yellow)
 
-  for _, x in {-12.1, -10.1, -7.6, -4.5, -0.4, 3.8, 7.7, 11.0, 15.5, 18.2, 19.6} do
+  for _, x in {-12.1, -10.1, -7.6, -4.5, -0.4, 3.8, 7.7, 11.0, 13.5, 16.3, 18.2, 19.6} do
     addFlange(model, x, pipeY, pipeZ, 0.42)
   end
 
-  for _, x in {-11.0, -7.0, -1.7, 5.6, 11.8, 16.3, 18.8} do
+  for _, x in {-11.0, -7.0, -1.7, 5.6, 11.8, 15.1, 18.8} do
     box(model, "Soporte de tubería", Vector3.new(x, 2.55, pipeZ), Vector3.new(0.24, 2.9, 0.24), C.Yellow, M.Steel)
     box(model, "Abrazadera de tubería", Vector3.new(x, 3.9, pipeZ), Vector3.new(0.72, 0.14, 0.72), C.Steel, M.Steel)
   end
@@ -404,16 +451,19 @@ local function buildStation(model)
 
   for _, gauge in {
     {id = "P1", title = "P1 · SEPARADOR · 250 PSI MAX", x = -10.7, value = 220},
-    {id = "P2", title = "P2 · SALIDA TRABAJADOR", x = -0.4, value = 20},
-    {id = "P3", title = "P3 · SALIDA MONITOR", x = 12.2, value = 20},
+    {id = "P2", title = "P2 · SALIDA R1 · OBJ. 20 PSI", x = -0.4, value = 20},
+    {id = "P3", title = "P3 · SALIDA R2 · OBJ. 20 PSI", x = 7.7, value = 20},
   } do
     pipe(model, "Toma de presión " .. gauge.id, Vector3.new(gauge.x, pipeY, pipeZ), Vector3.new(gauge.x, 4.93, 3.55), 0.11, C.Steel)
     addGauge(model, gauge.id, gauge.title, Vector3.new(gauge.x, 5.62, 3.55), 250, gauge.value)
   end
 
-  addValve(model, "V1", "V1 · Entrada estación", Vector3.new(-9.5, pipeY, pipeZ), C.Blue, 0)
-  addValve(model, "V2", "V2 · Línea trabajador/monitor", Vector3.new(7.8, pipeY, pipeZ), C.Blue, 0)
-  addValve(model, "V3", "V3 · Salida al municipio", Vector3.new(15.2, pipeY, pipeZ), C.Blue, 0)
+  local bypassStartX = -9.5
+  local bypassEndX = 13.5
+  local bypassValveX = 1.0
+  addValve(model, "V1", "V1 · Alimentación del separador", Vector3.new(-14.8, pipeY - 0.4, 1.0), C.Blue, 0)
+  addValve(model, "V2", "V2 · Aislamiento de línea 1", Vector3.new(-7.6, pipeY, pipeZ), C.Blue, 0)
+  addValve(model, "V3", "V3 · Emergencia · salida al municipio", Vector3.new(16.3, pipeY, pipeZ), C.Blue, 0)
 
   local reliefPosition = Vector3.new(-12.5, 4.95, pipeZ)
   pipe(model, "Toma de alivio del separador", Vector3.new(-12.5, 4.55, pipeZ), Vector3.new(-12.5, 4.95, pipeZ), 0.25, C.Yellow)
@@ -421,13 +471,17 @@ local function buildStation(model)
   pipe(model, "Descarga de alivio · tramo lateral", Vector3.new(-12.5, 5.48, pipeZ), Vector3.new(-11.4, 5.48, pipeZ), 0.28, C.Steel)
   pipe(model, "Descarga de alivio · salida elevada", Vector3.new(-11.4, 5.48, pipeZ), Vector3.new(-11.4, 5.95, pipeZ), 0.28, C.Steel)
 
-  pipe(model, "Derivación bypass izquierda", Vector3.new(-7.5, pipeY, pipeZ), Vector3.new(-7.5, pipeY, bypassZ), 0.34, C.Yellow)
-  pipe(model, "Línea bypass posterior", Vector3.new(-7.5, pipeY, bypassZ), Vector3.new(10.5, pipeY, bypassZ), 0.34, C.Yellow)
-  pipe(model, "Derivación bypass derecha", Vector3.new(10.5, pipeY, bypassZ), Vector3.new(10.5, pipeY, pipeZ), 0.34, C.Yellow)
-  addValve(model, "V4", "V4 · Aislamiento de entrada bypass", Vector3.new(-5.6, pipeY, bypassZ), C.Blue, 0)
-  addValve(model, "V5", "V5 · Control giratorio bypass", Vector3.new(8.7, pipeY, bypassZ), C.Blue, 0)
+  pipe(model, "Derivación bypass izquierda", Vector3.new(bypassStartX, pipeY, pipeZ), Vector3.new(bypassStartX, pipeY, bypassZ), 0.34, C.Yellow)
+  pipe(model, "Línea 2 · bypass posterior", Vector3.new(bypassStartX, pipeY, bypassZ), Vector3.new(bypassEndX, pipeY, bypassZ), 0.34, C.Yellow)
+  pipe(model, "Derivación bypass derecha", Vector3.new(bypassEndX, pipeY, bypassZ), Vector3.new(bypassEndX, pipeY, pipeZ), 0.34, C.Yellow)
+  addValve(model, "V5", "V5 · Válvula giratoria bypass", Vector3.new(bypassValveX, pipeY, bypassZ), C.Blue, 0)
 
-  for _, x in {-2.5, 2.0, 6.2} do
+  local bypassGaugeX = 9.5
+  pipe(model, "Toma de presión P4 bypass · subida", Vector3.new(bypassGaugeX, pipeY, bypassZ), Vector3.new(bypassGaugeX, 4.93, bypassZ), 0.11, C.Steel)
+  pipe(model, "Toma de presión P4 bypass · brazo", Vector3.new(bypassGaugeX, 4.93, bypassZ), Vector3.new(bypassGaugeX, 4.93, 0.85), 0.11, C.Steel)
+  addGauge(model, "P4", "P4 · BYPASS · 90° = 20 PSI", Vector3.new(bypassGaugeX, 5.62, 0.85), 250, 0)
+
+  for _, x in {-5.3, -1.5, 4.7, 10.8} do
     box(model, "Soporte de tubería bypass", Vector3.new(x, 2.5, bypassZ), Vector3.new(0.22, 3.0, 0.22), C.Yellow, M.Steel)
     box(model, "Abrazadera de bypass", Vector3.new(x, 3.92, bypassZ), Vector3.new(0.68, 0.14, 0.68), C.Steel, M.Steel)
   end
@@ -443,6 +497,7 @@ local function buildStation(model)
 
   addTank(model, 1, -10.2)
   addTank(model, 2, 10.2)
+  addTankInfo(model)
 
   for _, x in {-10.2, 10.2} do
     pipe(model, "Salida de tanque a colector", Vector3.new(x, 3.65, -16.0), Vector3.new(x, 3.65, -15.2), 0.34, C.Yellow)

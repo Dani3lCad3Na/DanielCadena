@@ -16,46 +16,45 @@ local scenarios = {
 		detail = "El trabajador y el monitor sostienen la salida didáctica en 20 PSI.",
 		objective = "Confirma P1 bajo 250 PSI y P2/P3 cerca de 20 PSI. Conserva abierta la línea normal y cerrado el bypass.",
 		separator = 220, worker = 20, outlet = 20,
-		valves = {V1 = true, V2 = true, V3 = true, V4 = false, V5 = false, V6 = false},
+		valves = {V1 = true, V2 = true, V3 = true, V5 = false, V6 = false},
 	},
 	separatorOverpressure = {
 		title = "02 · Sobrepresión del separador",
 		detail = "La alimentación intenta superar 250 PSI; el alivio debe proteger el recipiente.",
 		objective = "Observa P1 y confirma que el alivio se active al llegar al límite de 250 PSI.",
 		separator = 275, worker = 20, outlet = 20,
-		valves = {V1 = true, V2 = true, V3 = true, V4 = false, V5 = false, V6 = false},
+		valves = {V1 = true, V2 = true, V3 = true, V5 = false, V6 = false},
 	},
 	workerFailure = {
 		title = "03 · Falla del trabajador",
 		detail = "P2 sube hasta la presión de entrada; el monitor de respaldo contiene P3.",
 		objective = "Identifica la falla del trabajador en P2 y comprueba que el monitor mantenga P3 cerca de 20 PSI.",
 		separator = 220, worker = 250, outlet = 20,
-		valves = {V1 = true, V2 = true, V3 = true, V4 = false, V5 = false, V6 = false},
+		valves = {V1 = true, V2 = true, V3 = true, V5 = false, V6 = false},
 	},
 	dualFailure = {
 		title = "04 · Falla de trabajador y monitor",
 		detail = "P3 supera el umbral de respaldo. La salida al municipio debe aislarse.",
 		objective = "Cierra V3 de inmediato y suspende la operación. No restablezcas el servicio en este escenario.",
 		separator = 220, worker = 250, outlet = 250,
-		valves = {V1 = true, V2 = true, V3 = true, V4 = false, V5 = false, V6 = false},
+		valves = {V1 = true, V2 = true, V3 = true, V5 = false, V6 = false},
 	},
 	bypass = {
 		title = "05 · Respaldo por bypass",
 		detail = "La línea de reguladores falló. El bypass da una ruta de respaldo con control manual.",
-		objective = "Aísla V2, abre V4 y ajusta V5 a 90°: P3 debe quedar en 20 PSI. Por encima de 90° hay sobrepresión.",
-		separator = 220, worker = 0, outlet = 20, bypassAngle = 90,
-		valves = {V1 = true, V2 = false, V3 = true, V4 = true, V5 = true, V6 = false},
+		objective = "Aísla la línea 1 con V2 y abre V5 a 90°. P4 debe indicar 20 PSI; los ángulos mayores producen sobrepresión.",
+		separator = 220, worker = 0, outlet = 0, bypassAngle = 90,
+		valves = {V1 = true, V2 = false, V3 = true, V5 = true, V6 = false},
 	},
 }
 
 local valveParts = {}
 local valveBaseFrames = {}
 local valveNames = {
-	V1 = "V1 · Entrada estación",
-	V2 = "V2 · Línea trabajador/monitor",
-	V3 = "V3 · Salida al municipio",
-	V4 = "V4 · Entrada bypass",
-	V5 = "V5 · Control giratorio bypass",
+	V1 = "V1 · Alimentación del separador",
+	V2 = "V2 · Aislamiento de línea 1",
+	V3 = "V3 · Emergencia · salida al municipio",
+	V5 = "V5 · Válvula giratoria bypass",
 	V6 = "Alivio de sobrepresión · 250 PSI",
 }
 
@@ -63,6 +62,7 @@ local activeScenario = "stable"
 local pSeparator = scenarios.stable.separator
 local pWorker = scenarios.stable.worker
 local pOutlet = scenarios.stable.outlet
+local pBypass = 0
 local flowPercent = 100
 local elapsedTotal = 0
 
@@ -96,16 +96,22 @@ local function writeState()
 	elseif activeScenario == "dualFailure" then
 		alarm = currentValve("V3") and "FALLA DOBLE · CIERRE INMEDIATO DE V3" or "SALIDA AISLADA · OPERACIÓN SUSPENDIDA"
 		alarmLevel = "Critical"
+	elseif currentBypassAngle() > 90 and currentValve("V1") then
+		alarm = string.format("SOBREPRESIÓN EN BYPASS · V5 A %d°", currentBypassAngle())
+		alarmLevel = "Critical"
 	elseif activeScenario == "bypass" and currentValve("V2") then
 		alarm = "FALLA PRINCIPAL SIN AISLAR · CIERRA V2"
 		alarmLevel = "Critical"
-	elseif activeScenario == "bypass" and currentValve("V4") and currentBypassAngle() > 90 then
-		alarm = string.format("SOBREPRESIÓN EN BYPASS · V5 A %d°", currentBypassAngle())
-		alarmLevel = "Critical"
-	elseif activeScenario == "bypass" and currentValve("V4") and currentBypassAngle() == 90 and currentValve("V3") then
-		alarm = "BYPASS EN RANGO · V5 A 90° · P3 20 PSI"
+	elseif currentBypassAngle() > 0 and currentValve("V2") then
+		alarm = "RUTAS EN PARALELO · AISLA LA RUTA QUE FALLÓ"
+		alarmLevel = "Warning"
+	elseif activeScenario == "bypass" and currentBypassAngle() == 90 and currentValve("V3") then
+		alarm = "BYPASS EN RANGO · P4 A 20 PSI"
 	elseif activeScenario == "bypass" then
-		alarm = "BYPASS SIN CAUDAL · REVISA V4, V5 Y V3"
+		alarm = "BYPASS SIN CAUDAL · REVISA V1, V5 Y V3"
+		alarmLevel = "Warning"
+	elseif not currentValve("V3") and (currentValve("V2") or currentBypassAngle() > 0) then
+		alarm = "V3 CERRADA · SALIDA MUNICIPAL AISLADA"
 		alarmLevel = "Warning"
 	elseif currentValve("V6") then
 		alarm = "ALIVIO ABIERTO · PRESIÓN DEL SEPARADOR EN DESCENSO"
@@ -122,6 +128,7 @@ local function writeState()
 	setNumberAttribute("PressureSeparator", pSeparator)
 	setNumberAttribute("PressureWorker", pWorker)
 	setNumberAttribute("PressureOutlet", pOutlet)
+	setNumberAttribute("PressureBypass", pBypass)
 	state:SetAttribute("BypassAngle", currentBypassAngle())
 	state:SetAttribute("FlowPercent", math.floor(flowPercent + 0.5))
 	state:SetAttribute("Alarm", alarm)
@@ -170,6 +177,7 @@ local function setScenario(id)
 	pSeparator = math.min(profile.separator, 250)
 	pWorker = profile.worker
 	pOutlet = profile.outlet
+	pBypass = 0
 	for valveId in pairs(valveNames) do
 		applyValve(valveId, profile.valves[valveId] == true)
 	end
@@ -192,7 +200,7 @@ local function connectValves(model)
 						if not root or (root.Position - instance.Position).Magnitude > prompt.MaxActivationDistance + 2 then return end
 						if id == "V5" then
 							local angle = currentBypassAngle()
-						setBypassAngle(angle >= 360 and 0 or angle + 90)
+							setBypassAngle(angle >= 360 and 0 or angle + 90)
 						else
 							applyValve(id, not currentValve(id))
 						end
@@ -205,7 +213,7 @@ local function connectValves(model)
 end
 
 local function updateWorldGauges(model)
-	local readings = {P1 = pSeparator, P2 = pWorker, P3 = pOutlet}
+	local readings = {P1 = pSeparator, P2 = pWorker, P3 = pOutlet, P4 = pBypass}
 	for _, item in ipairs(model:GetDescendants()) do
 		if item:IsA("SurfaceGui") and item.Name == "Dial" then
 			local id = item:GetAttribute("GaugeId")
@@ -250,8 +258,8 @@ function SimulationService.Start(model)
 		local inletOpen = currentValve("V1")
 		local workerRouteOpen = currentValve("V2")
 		local townOutletOpen = currentValve("V3")
-		local bypassOpen = currentValve("V4") and currentValve("V5")
 		local bypassAngle = currentBypassAngle()
+		local bypassOpen = bypassAngle > 0
 		local reliefOpen = currentValve("V6")
 		local mainFlow = inletOpen and workerRouteOpen
 		local bypassFlow = inletOpen and bypassOpen and not workerRouteOpen
@@ -265,17 +273,11 @@ function SimulationService.Start(model)
 			targetSeparator = activeScenario == "separatorOverpressure" and math.min(targetSeparator, 245) or 0
 		end
 
-		local targetWorker = (inletOpen and workerRouteOpen) and profile.worker or 0
+		local targetWorker = mainFlow and profile.worker or 0
 		local targetOutlet = mainFlow and profile.outlet or 0
-		if bypassFlow then
-			if activeScenario == "bypass" then
-				local bypassPressures = {[90] = 20, [180] = 120, [270] = 187, [360] = 250}
-				targetOutlet = bypassPressures[bypassAngle] or 0
-			else
-				targetOutlet = profile.separator
-			end
-		end
-		if activeScenario == "dualFailure" and inletOpen then
+		local bypassPressures = {[90] = 20, [180] = 120, [270] = 187, [360] = 250}
+		local targetBypass = inletOpen and bypassOpen and (bypassPressures[bypassAngle] or 0) or 0
+		if activeScenario == "dualFailure" and mainFlow then
 			targetWorker = 250
 			targetOutlet = 250
 		end
@@ -287,18 +289,23 @@ function SimulationService.Start(model)
 			targetWorker = 20
 			targetOutlet = 20
 		end
-		if not townOutletOpen then flowPercent = 0
-		elseif bypassFlow then flowPercent = 100
-		elseif mainFlow then flowPercent = 100
-		else flowPercent = 0 end
+		if not townOutletOpen then
+			flowPercent = 0
+		elseif bypassFlow or mainFlow then
+			flowPercent = 100
+		else
+			flowPercent = 0
+		end
 
 		local alpha = 1 - math.exp(-step * 1.1)
 		pSeparator += (targetSeparator - pSeparator) * alpha
 		pWorker += (targetWorker - pWorker) * alpha
 		pOutlet += (targetOutlet - pOutlet) * alpha
+		pBypass += (targetBypass - pBypass) * alpha
 		pSeparator = math.clamp(pSeparator, 0, 250)
 		pWorker = math.clamp(pWorker, 0, 250)
 		pOutlet = math.clamp(pOutlet, 0, 250)
+		pBypass = math.clamp(pBypass, 0, 250)
 		writeState()
 		updateWorldGauges(model)
 	end)
