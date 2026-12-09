@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local FacilityBuilder = require(script.Parent:WaitForChild("FacilityBuilder"))
+local SimulationService = require(script.Parent:WaitForChild("SimulationService"))
 
 local facility = FacilityBuilder.Build()
 if not facility then
@@ -9,6 +10,7 @@ if not facility then
   return
 end
 local spawnPoint = facility:WaitForChild("OperatorSpawn")
+SimulationService.Start(facility)
 
 local function placeCharacter(character)
   local root = character:WaitForChild("HumanoidRootPart", 10)

@@ -95,6 +95,7 @@ local function addGauge(parent, name, position, reading)
 
   local gui = Instance.new("SurfaceGui")
   gui.Name = "Dial"
+  gui:SetAttribute("GaugeId", name)
   gui.Face = Enum.NormalId.Right
   gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
   gui.PixelsPerStud = 180
@@ -126,12 +127,13 @@ local function addGauge(parent, name, position, reading)
   pointer.AnchorPoint = Vector2.new(0, 0.5)
   pointer.Position = UDim2.fromScale(0.49, 0.63)
   pointer.Size = UDim2.fromScale(0.32, 0.025)
-  pointer.Rotation = -28
+  pointer.Rotation = 0
   pointer.BorderSizePixel = 0
   pointer.BackgroundColor3 = C.Black
   pointer.Parent = gui
 
   local value = Instance.new("TextLabel")
+  value.Name = "Reading"
   value.BackgroundTransparency = 1
   value.Position = UDim2.fromScale(0.2, 0.67)
   value.Size = UDim2.fromScale(0.6, 0.19)
@@ -158,31 +160,45 @@ local function addRegulator(parent, name, x, y, z)
   end
 end
 
-local function addValve(parent, name, position, handleColor, handleRotation)
+local function addValve(parent, valveId, name, position, handleColor, handleRotation)
   cylinder(parent, name .. " · cuerpo", position, Vector3.new(0, 1, 0), 0.68, 0.92, C.RegulatorDark, M.Steel)
   cylinder(parent, name .. " · bonete", position + Vector3.new(0, 0.56, 0), Vector3.new(0, 1, 0), 0.38, 0.4, C.Steel, M.Steel)
   cylinder(parent, name .. " · vástago", position + Vector3.new(0, 0.9, 0), Vector3.new(0, 1, 0), 0.38, 0.13, C.Steel, M.Steel)
   local handle = box(parent, name .. " · mando", position + Vector3.new(0, 1.12, 0.12), Vector3.new(1.3, 0.12, 0.22), handleColor or C.Blue, Enum.Material.Metal, false)
   handle.CFrame = handle.CFrame * CFrame.Angles(0, 0, math.rad(handleRotation or 0))
+  handle:SetAttribute("ValveId", valveId)
+  handle:SetAttribute("ValveLabel", name)
+  handle:SetAttribute("ValveOpen", valveId ~= "V3" and valveId ~= "V4")
+  local prompt = Instance.new("ProximityPrompt")
+  prompt.Name = "ValvePrompt"
+  prompt.ActionText = "Cerrar"
+  prompt.ObjectText = name
+  prompt.KeyboardKeyCode = Enum.KeyCode.E
+  prompt.HoldDuration = 0.25
+  prompt.MaxActivationDistance = 7
+  prompt.RequiresLineOfSight = false
+  prompt.Parent = handle
   return handle
 end
 
 local function addTank(parent, tankNumber, x)
-  local center = Vector3.new(x, 6.05, -14.4)
-  cylinder(parent, "Tanque " .. tankNumber .. " · cuerpo", center, Vector3.new(1, 0, 0), 10.2, 3.5, C.Tank, M.Tank)
-  cylinder(parent, "Tanque " .. tankNumber .. " · tapa exterior", center + Vector3.new(-4.95, 0, 0), Vector3.new(1, 0, 0), 0.34, 3.45, C.Tank, M.Tank)
-  cylinder(parent, "Tanque " .. tankNumber .. " · tapa exterior", center + Vector3.new(4.95, 0, 0), Vector3.new(1, 0, 0), 0.34, 3.45, C.Tank, M.Tank)
+  local tankZ = -19.0
+  local center = Vector3.new(x, 3.55, tankZ)
+  cylinder(parent, "Tanque " .. tankNumber .. " · cuerpo", center, Vector3.new(1, 0, 0), 12.6, 4.6, C.Tank, M.Tank)
+  cylinder(parent, "Tanque " .. tankNumber .. " · tapa exterior", center + Vector3.new(-6.15, 0, 0), Vector3.new(1, 0, 0), 0.34, 4.52, C.Tank, M.Tank)
+  cylinder(parent, "Tanque " .. tankNumber .. " · tapa exterior", center + Vector3.new(6.15, 0, 0), Vector3.new(1, 0, 0), 0.34, 4.52, C.Tank, M.Tank)
 
   for _, dx in {-3.25, 3.25} do
-    box(parent, "Silla de tanque " .. tankNumber, Vector3.new(x + dx, 3.75, -14.4), Vector3.new(1.05, 1.2, 2.3), C.Steel, M.Steel)
-    box(parent, "Zapata de tanque " .. tankNumber, Vector3.new(x + dx, 2.95, -14.4), Vector3.new(2.0, 0.35, 3.2), C.Concrete, M.Concrete)
+    box(parent, "Zapata de tanque " .. tankNumber, Vector3.new(x + dx, 0.28, tankZ), Vector3.new(2.6, 0.48, 3.4), C.Concrete, M.Concrete)
+    box(parent, "Apoyo de tanque " .. tankNumber, Vector3.new(x + dx, 0.9, tankZ), Vector3.new(1.25, 0.78, 2.55), C.Steel, M.Steel)
+    box(parent, "Silla de tanque " .. tankNumber, Vector3.new(x + dx, 1.32, tankZ), Vector3.new(1.65, 0.18, 2.8), C.RegulatorDark, M.Steel)
   end
 
-  local label = box(parent, "Placa de capacidad " .. tankNumber, Vector3.new(x, 6.0, -12.58), Vector3.new(3.2, 1.05, 0.08), C.Tank, Enum.Material.SmoothPlastic, false)
+  local label = box(parent, "Placa de capacidad " .. tankNumber, Vector3.new(x, 3.55, tankZ + 2.34), Vector3.new(3.8, 1.1, 0.08), C.Tank, Enum.Material.SmoothPlastic, false)
   surfaceText(label, "GLP\nCAPACIDAD: 2.000 GALONES", Enum.NormalId.Back, Color3.fromRGB(174, 150, 23))
 
-  cylinder(parent, "Boca de tanque " .. tankNumber, Vector3.new(x, 7.85, -14.4), Vector3.new(0, 1, 0), 0.52, 0.66, C.Steel, M.Steel)
-  cylinder(parent, "Válvula de tanque " .. tankNumber, Vector3.new(x, 8.2, -14.4), Vector3.new(0, 1, 0), 0.28, 0.78, C.RegulatorDark, M.Steel)
+  cylinder(parent, "Boca de tanque " .. tankNumber, Vector3.new(x, 5.95, tankZ), Vector3.new(0, 1, 0), 0.42, 0.58, C.Steel, M.Steel)
+  cylinder(parent, "Válvula de tanque " .. tankNumber, Vector3.new(x, 6.25, tankZ), Vector3.new(0, 1, 0), 0.24, 0.72, C.RegulatorDark, M.Steel)
 end
 
 local function buildGround(model)
@@ -278,31 +294,31 @@ local function buildStation(model)
 
   addRegulator(model, "Regulador 1", -4.5, pipeY, pipeZ)
   addRegulator(model, "Regulador 2", 2.1, pipeY, pipeZ)
-  pipe(model, "Toma de presión M1", Vector3.new(-7.5, pipeY, pipeZ), Vector3.new(-7.5, 6.66, 3.55), 0.11, C.Steel)
-  pipe(model, "Toma de presión M2", Vector3.new(5.1, pipeY, pipeZ), Vector3.new(5.1, 6.66, 3.55), 0.11, C.Steel)
-  addGauge(model, "M1", Vector3.new(-7.5, 7.35, 3.55), 90)
-  addGauge(model, "M2", Vector3.new(5.1, 7.35, 3.55), 36)
+  pipe(model, "Toma de presión M1", Vector3.new(-7.5, pipeY, pipeZ), Vector3.new(-7.5, 4.95, 3.55), 0.11, C.Steel)
+  pipe(model, "Toma de presión M2", Vector3.new(5.1, pipeY, pipeZ), Vector3.new(5.1, 4.95, 3.55), 0.11, C.Steel)
+  addGauge(model, "M1", Vector3.new(-7.5, 5.62, 3.55), 89.9)
+  addGauge(model, "M2", Vector3.new(5.1, 5.62, 3.55), 36.3)
 
-  addValve(model, "V1 · Entrada", Vector3.new(-9.5, pipeY, pipeZ), C.Blue, 0)
-  addValve(model, "V2 · Salida", Vector3.new(9.8, pipeY, pipeZ), C.Blue, -12)
+  addValve(model, "V1", "V1 · Entrada", Vector3.new(-9.5, pipeY, pipeZ), C.Blue, 0)
+  addValve(model, "V2", "V2 · Salida", Vector3.new(9.8, pipeY, pipeZ), C.Blue, -12)
 
   pipe(model, "Ramal de alivio vertical", Vector3.new(6.2, pipeY, pipeZ), Vector3.new(6.2, 7.7, pipeZ), 0.26, C.Yellow)
   addFlange(model, 6.2, 6.5, pipeZ, 0.28)
-  addValve(model, "Válvula de alivio", Vector3.new(6.2, 7.4, pipeZ), C.Blue, 90)
+  addValve(model, "V3", "Válvula de alivio", Vector3.new(6.2, 7.4, pipeZ), C.Blue, 90)
   cylinder(model, "Descarga de alivio", Vector3.new(6.2, 8.0, pipeZ), Vector3.new(0, 1, 0), 0.3, 0.42, C.Steel, M.Steel)
 
   pipe(model, "Derivación bypass izquierda", Vector3.new(-5.9, pipeY, pipeZ), Vector3.new(-5.9, 2.35, pipeZ), 0.3, C.Yellow)
   pipe(model, "Línea bypass", Vector3.new(-5.9, 2.35, pipeZ), Vector3.new(6.0, 2.35, pipeZ), 0.3, C.Yellow)
   pipe(model, "Derivación bypass derecha", Vector3.new(6.0, 2.35, pipeZ), Vector3.new(6.0, pipeY, pipeZ), 0.3, C.Yellow)
-  addValve(model, "Válvula bypass", Vector3.new(0.1, 2.35, pipeZ), C.Blue, 0)
+  addValve(model, "V4", "Válvula bypass", Vector3.new(0.1, 2.35, pipeZ), C.Blue, 0)
 
   cylinder(model, "Medidor de salida", Vector3.new(14.0, 4.05, 2.5), Vector3.new(0, 0, 1), 0.72, 1.25, C.RegulatorDark, M.Steel)
   box(model, "Gabinete de control", Vector3.new(11.4, 6.4, 4.15), Vector3.new(1.5, 1.8, 0.22), C.Steel, M.Steel)
   addSign(model, "Rótulo de control", Vector3.new(11.4, 6.4, 4.29), Vector3.new(1.2, 0.75, 0.05), "CONTROL\nGLP", C.RegulatorDark, Color3.new(1, 1, 1))
   pipe(model, "Conduit de control", Vector3.new(11.4, 5.45, 4.1), Vector3.new(11.4, 4.7, 3.3), 0.09, C.Steel)
 
-  addTank(model, 1, -7.0)
-  addTank(model, 2, 7.0)
+  addTank(model, 1, -7.4)
+  addTank(model, 2, 7.4)
 
   local nameplate = box(model, "Placa de estación", Vector3.new(0, 1.25, 4.85), Vector3.new(4.8, 0.9, 0.08), C.Black, Enum.Material.SmoothPlastic, false)
   surfaceText(nameplate, "GLP · ESTACIÓN DE REGULACIÓN", Enum.NormalId.Back, Color3.new(1, 1, 1))

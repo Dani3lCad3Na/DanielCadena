@@ -11,6 +11,11 @@
       "GLPServer": {
         "$path": "src/server"
       }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      }
     }
   }
 }
