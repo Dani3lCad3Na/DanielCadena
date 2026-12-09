@@ -20,10 +20,11 @@ local COLORS = {
 }
 
 local scenarios = {
-	{ id = "stable", title = "01 · Operación estable", detail = "Inspección de condiciones nominales." },
-	{ id = "overpressure", title = "02 · Sobrepresión de salida", detail = "Aísla la salida y ejecuta alivio controlado." },
-	{ id = "lowpressure", title = "03 · Caída de presión", detail = "Restablece el suministro simulado." },
-	{ id = "bypass", title = "04 · Bypass abierto", detail = "Cierra la derivación y observa la salida." },
+	{ id = "stable", title = "01 · Operación estable", detail = "P1 ≤ 250 PSI; el trabajador y el monitor sostienen 20 PSI." },
+	{ id = "separatorOverpressure", title = "02 · Sobrepresión del separador", detail = "Observa el alivio didáctico al límite de 250 PSI." },
+	{ id = "workerFailure", title = "03 · Falla del trabajador", detail = "P2 aumenta; el monitor conserva P3 cerca de 20 PSI." },
+	{ id = "dualFailure", title = "04 · Falla de ambos reguladores", detail = "P3 llega a 250 PSI; cierra la salida y suspende." },
+	{ id = "bypass", title = "05 · Operación por bypass", detail = "El bypass entrega presión sin regulación." },
 }
 
 local function round(parent, radius)
@@ -161,27 +162,28 @@ local function card(name, order, height)
 end
 
 local objective = card("ObjectiveCard", 1, 78)
-label(objective, "ObjectiveCaption", "OBJETIVO", UDim2.fromOffset(12, 7), UDim2.new(1, -24, 0, 14), COLORS.amber, Enum.Font.GothamBold, 10)
-local objectiveText = label(objective, "Objective", "Mantén M2 entre 29 y 44 PSI; V1 y V2 abiertas.", UDim2.fromOffset(12, 23), UDim2.new(1, -24, 1, -28), COLORS.text, Enum.Font.Gotham, 12)
+label(objective, "ObjectiveCaption", "OBJETIVO DE LA MANIOBRA", UDim2.fromOffset(12, 7), UDim2.new(1, -24, 0, 14), COLORS.amber, Enum.Font.GothamBold, 10)
+local objectiveText = label(objective, "Objective", "Mantén P1 por debajo de 250 PSI y P2/P3 cerca de 20 PSI.", UDim2.fromOffset(12, 23), UDim2.new(1, -24, 1, -28), COLORS.text, Enum.Font.Gotham, 12)
 objectiveText.TextYAlignment = Enum.TextYAlignment.Top
 
-local metrics = card("PressureMetrics", 2, 92)
+local metrics = card("PressureMetrics", 2, 98)
 local function metric(name, x, caption)
 	local frame = Instance.new("Frame")
 	frame.Name = name
-	frame.Position = UDim2.new(x, 8, 0, 8)
-	frame.Size = UDim2.new(0.5, -12, 1, -16)
+	frame.Position = UDim2.new(x, 4, 0, 7)
+	frame.Size = UDim2.new(1 / 3, -6, 1, -14)
 	frame.BackgroundColor3 = Color3.fromRGB(18, 30, 36)
 	frame.Parent = metrics
 	round(frame, 8)
-	label(frame, "Caption", caption, UDim2.fromOffset(9, 5), UDim2.new(1, -18, 0, 23), COLORS.muted, Enum.Font.GothamBold, 9)
-	local value = label(frame, "Value", "—", UDim2.fromOffset(9, 29), UDim2.new(1, -18, 0, 36), COLORS.text, Enum.Font.GothamBold, 23)
-	local unit = label(frame, "Unit", "PSI", UDim2.fromOffset(9, 62), UDim2.new(1, -18, 0, 15), COLORS.muted, Enum.Font.Gotham, 9)
+	label(frame, "Caption", caption, UDim2.fromOffset(7, 5), UDim2.new(1, -14, 0, 24), COLORS.muted, Enum.Font.GothamBold, 8)
+	local value = label(frame, "Value", "—", UDim2.fromOffset(7, 30), UDim2.new(1, -14, 0, 30), COLORS.text, Enum.Font.GothamBold, 19)
+	local unit = label(frame, "Unit", "PSI · MAX 250", UDim2.fromOffset(7, 64), UDim2.new(1, -14, 0, 14), COLORS.muted, Enum.Font.Gotham, 7)
 	return value, unit
 end
 
-local inletValue = metric("Inlet", 0, "PRESIÓN DE ENTRADA")
-local outletValue = metric("Outlet", 0.5, "PRESIÓN DE SALIDA")
+local separatorValue = metric("Separator", 0, "P1 · SEPARADOR")
+local workerValue = metric("Worker", 1 / 3, "P2 · TRABAJADOR")
+local monitorValue = metric("Monitor", 2 / 3, "P3 · MONITOR")
 
 local flowCard = card("FlowAlarm", 3, 74)
 label(flowCard, "FlowCaption", "CAUDAL SIMULADO", UDim2.fromOffset(12, 7), UDim2.new(0.52, -12, 0, 15), COLORS.muted, Enum.Font.GothamBold, 9)
@@ -192,7 +194,7 @@ alarm.TextXAlignment = Enum.TextXAlignment.Right
 local scenarioHeading = card("ScenarioHeading", 4, 27)
 scenarioHeading.BackgroundTransparency = 1
 label(scenarioHeading, "Caption", "ESCENARIOS", UDim2.fromOffset(4, 0), UDim2.new(0.7, 0, 1, 0), COLORS.text, Enum.Font.GothamBold, 12)
-label(scenarioHeading, "Count", "01—04", UDim2.new(0.7, 0, 0, 0), UDim2.new(0.3, -4, 1, 0), COLORS.muted, Enum.Font.GothamBold, 9).TextXAlignment = Enum.TextXAlignment.Right
+label(scenarioHeading, "Count", "01—05", UDim2.new(0.7, 0, 0, 0), UDim2.new(0.3, -4, 1, 0), COLORS.muted, Enum.Font.GothamBold, 9).TextXAlignment = Enum.TextXAlignment.Right
 
 local scenarioButtons = {}
 for index, definition in ipairs(scenarios) do
@@ -212,21 +214,23 @@ for index, definition in ipairs(scenarios) do
 	button.MouseButton1Click:Connect(function() chooseScenario:FireServer(definition.id) end)
 end
 
-local valveHeading = card("ValveHeading", 9, 27)
+local valveHeading = card("ValveHeading", 10, 27)
 valveHeading.BackgroundTransparency = 1
 label(valveHeading, "Caption", "ESTADO DE VÁLVULAS", UDim2.fromOffset(4, 0), UDim2.new(0.75, 0, 1, 0), COLORS.text, Enum.Font.GothamBold, 12)
 label(valveHeading, "Hint", "USA E EN EL EQUIPO", UDim2.new(0.57, 0, 0, 0), UDim2.new(0.43, -4, 1, 0), COLORS.muted, Enum.Font.GothamBold, 8).TextXAlignment = Enum.TextXAlignment.Right
 
 local valveRows = {}
 local valveDefinitions = {
-	{ id = "V1", title = "V1 · Entrada", description = "Aísla o habilita la entrada." },
-	{ id = "V2", title = "V2 · Salida", description = "Aísla o habilita la salida." },
-	{ id = "V3", title = "Válvula de alivio", description = "Descarga didáctica del escenario." },
-	{ id = "V4", title = "Válvula bypass", description = "Abre o cierra la derivación." },
+	{ id = "V1", title = "V1 · Entrada al sistema", description = "Habilita o aísla la alimentación." },
+	{ id = "V2", title = "V2 · Línea regulada", description = "Aísla trabajador y monitor." },
+	{ id = "V3", title = "V3 · Salida al municipio", description = "Aísla la red de distribución." },
+	{ id = "V4", title = "V4 · Entrada del bypass", description = "Permite entrar a la derivación." },
+	{ id = "V5", title = "V5 · Salida del bypass", description = "Conecta el bypass a la salida." },
+	{ id = "V6", title = "Alivio del separador", description = "Apertura didáctica a 250 PSI." },
 }
 
 for index, definition in ipairs(valveDefinitions) do
-	local row = card("Valve_" .. definition.id, 9 + index, 48)
+	local row = card("Valve_" .. definition.id, 10 + index, 48)
 	local name = label(row, "Name", definition.title, UDim2.fromOffset(10, 5), UDim2.new(1, -94, 0, 18), COLORS.text, Enum.Font.GothamBold, 10)
 	local description = label(row, "Description", definition.description, UDim2.fromOffset(10, 24), UDim2.new(1, -94, 0, 17), COLORS.muted, Enum.Font.Gotham, 9)
 	local status = label(row, "Status", "—", UDim2.new(1, -78, 0, 9), UDim2.fromOffset(68, 29), COLORS.muted, Enum.Font.GothamBold, 9)
@@ -241,12 +245,14 @@ local function refresh()
 	local scenarioId = state:GetAttribute("Scenario") or "stable"
 	scenarioTitle.Text = state:GetAttribute("ScenarioTitle") or "Telemetría GLP"
 	objectiveText.Text = state:GetAttribute("Objective") or state:GetAttribute("ScenarioDetail") or "Selecciona un escenario."
-	inletValue.Text = string.format("%.1f", state:GetAttribute("PressureIn") or 0)
-	outletValue.Text = string.format("%.1f", state:GetAttribute("PressureOut") or 0)
+	separatorValue.Text = string.format("%.1f", state:GetAttribute("PressureSeparator") or 0)
+	workerValue.Text = string.format("%.1f", state:GetAttribute("PressureWorker") or 0)
+	monitorValue.Text = string.format("%.1f", state:GetAttribute("PressureOutlet") or 0)
 	flowValue.Text = tostring(state:GetAttribute("FlowPercent") or 0) .. " %"
 	local alarmText = state:GetAttribute("Alarm") or "INACTIVA"
+	local alarmLevel = state:GetAttribute("AlarmLevel") or "Normal"
 	alarm.Text = alarmText == "INACTIVA" and "ALARMA INACTIVA" or alarmText
-	alarm.TextColor3 = alarmText == "INACTIVA" and COLORS.teal or COLORS.red
+	alarm.TextColor3 = alarmLevel == "Critical" and COLORS.red or (alarmLevel == "Warning" and COLORS.amber or COLORS.teal)
 	for id, row in pairs(valveRows) do
 		local isOpen = state:GetAttribute("Valve_" .. id) == true
 		row.status.Text = isOpen and "ABIERTA" or "CERRADA"
@@ -260,7 +266,7 @@ local function refresh()
 	end
 end
 
-for _, attributeName in ipairs({"Scenario", "ScenarioTitle", "ScenarioDetail", "Objective", "PressureIn", "PressureOut", "FlowPercent", "Alarm", "Valve_V1", "Valve_V2", "Valve_V3", "Valve_V4"}) do
+for _, attributeName in ipairs({"Scenario", "ScenarioTitle", "ScenarioDetail", "Objective", "PressureSeparator", "PressureWorker", "PressureOutlet", "FlowPercent", "Alarm", "AlarmLevel", "Valve_V1", "Valve_V2", "Valve_V3", "Valve_V4", "Valve_V5", "Valve_V6"}) do
 	state:GetAttributeChangedSignal(attributeName):Connect(refresh)
 end
 refresh()

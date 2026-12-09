@@ -1,6 +1,5 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local SimulationService = {}
 local state = Instance.new("Folder")
@@ -12,52 +11,107 @@ chooseScenario.Name = "ChooseScenario"
 chooseScenario.Parent = state
 
 local scenarios = {
-	stable = {title = "01 · Operación estable", detail = "Inspecciona el conjunto y mantén la salida dentro del rango simulado.", inlet = 89.9, outlet = 36.3, valves = {V1 = true, V2 = true, V3 = false, V4 = false}},
-	overpressure = {title = "02 · Sobrepresión de salida", detail = "Aísla la salida antes de usar el alivio; luego restablece el paso.", inlet = 89.9, outlet = 64.0, valves = {V1 = true, V2 = true, V3 = false, V4 = false}},
-	lowpressure = {title = "03 · Caída de presión", detail = "Revisa la entrada y recupera el suministro simulado.", inlet = 42.0, outlet = 12.5, valves = {V1 = false, V2 = true, V3 = false, V4 = false}},
-	bypass = {title = "04 · Bypass abierto", detail = "Cierra la derivación para aproximar la salida al objetivo.", inlet = 89.9, outlet = 64.0, valves = {V1 = true, V2 = true, V3 = false, V4 = true}},
+	stable = {
+		title = "01 · Operación estable",
+		detail = "El trabajador y el monitor sostienen la salida didáctica en 20 PSI.",
+		objective = "Confirma P1 bajo 250 PSI y P2/P3 cerca de 20 PSI. Conserva abierta la línea normal y cerrado el bypass.",
+		separator = 220, worker = 20, outlet = 20,
+		valves = {V1 = true, V2 = true, V3 = true, V4 = false, V5 = false, V6 = false},
+	},
+	separatorOverpressure = {
+		title = "02 · Sobrepresión del separador",
+		detail = "La alimentación intenta superar 250 PSI; el alivio debe proteger el recipiente.",
+		objective = "Observa P1 y confirma que el alivio se active al llegar al límite de 250 PSI.",
+		separator = 275, worker = 20, outlet = 20,
+		valves = {V1 = true, V2 = true, V3 = true, V4 = false, V5 = false, V6 = false},
+	},
+	workerFailure = {
+		title = "03 · Falla del trabajador",
+		detail = "P2 sube hasta la presión de entrada; el monitor de respaldo contiene P3.",
+		objective = "Identifica la falla del trabajador en P2 y comprueba que el monitor mantenga P3 cerca de 20 PSI.",
+		separator = 220, worker = 250, outlet = 20,
+		valves = {V1 = true, V2 = true, V3 = true, V4 = false, V5 = false, V6 = false},
+	},
+	dualFailure = {
+		title = "04 · Falla de trabajador y monitor",
+		detail = "P3 supera el umbral de respaldo. La salida al municipio debe aislarse.",
+		objective = "Cierra V3 de inmediato y suspende la operación. No restablezcas el servicio en este escenario.",
+		separator = 220, worker = 250, outlet = 250,
+		valves = {V1 = true, V2 = true, V3 = true, V4 = false, V5 = false, V6 = false},
+	},
+	bypass = {
+		title = "05 · Operación por bypass",
+		detail = "El bypass puentea ambos reguladores: la presión de entrada llega sin regular.",
+		objective = "La derivación no regula presión. Sigue P3, evita superar 20 PSI y conserva aislada la línea principal.",
+		separator = 220, worker = 220, outlet = 220,
+		valves = {V1 = true, V2 = false, V3 = true, V4 = true, V5 = true, V6 = false},
+	},
 }
 
 local valveParts = {}
 local valveBaseFrames = {}
-local valveNames = {V1 = "V1 · Entrada", V2 = "V2 · Salida", V3 = "Válvula de alivio", V4 = "Válvula bypass"}
+local valveNames = {
+	V1 = "V1 · Entrada estación",
+	V2 = "V2 · Línea trabajador/monitor",
+	V3 = "V3 · Salida al municipio",
+	V4 = "V4 · Entrada bypass",
+	V5 = "V5 · Salida bypass",
+	V6 = "Alivio de sobrepresión · 250 PSI",
+}
+
 local activeScenario = "stable"
-local pIn = scenarios.stable.inlet
-local pOut = scenarios.stable.outlet
-local flow = 100
-local warning = ""
-local overpressureRecovered = false
-local reliefElapsed = 0
+local pSeparator = scenarios.stable.separator
+local pWorker = scenarios.stable.worker
+local pOutlet = scenarios.stable.outlet
+local flowPercent = 100
+local elapsedTotal = 0
+
+local function setNumberAttribute(name, value)
+	state:SetAttribute(name, math.floor(value * 10 + 0.5) / 10)
+end
+
+local function currentValve(id)
+	local part = valveParts[id]
+	return part ~= nil and part:GetAttribute("ValveOpen") == true
+end
 
 local function writeState()
-	local valves = {}
-	for id, part in pairs(valveParts) do
-		valves[id] = part:GetAttribute("ValveOpen") == true
-		state:SetAttribute("Valve_" .. id, valves[id])
+	for id in pairs(valveNames) do
+		state:SetAttribute("Valve_" .. id, currentValve(id))
 	end
-	local high = pOut > 44
-	local low = pOut < 29
+
 	local alarm = "INACTIVA"
-	if warning ~= "" then
-		alarm = warning
-	elseif high then
-		alarm = "PRESIÓN DE SALIDA ALTA"
-	elseif low then
-		alarm = "PRESIÓN DE SALIDA BAJA"
-	elseif valves.V4 then
-		alarm = "BYPASS ABIERTO"
-	elseif flow == 0 then
+	local alarmLevel = "Normal"
+	if activeScenario == "separatorOverpressure" and currentValve("V6") then
+		alarm = "ALIVIO ACTIVO · P1 LIMITADO A 250 PSI"
+		alarmLevel = "Warning"
+	elseif activeScenario == "workerFailure" then
+		alarm = "FALLA TRABAJADOR · MONITOR CONTIENE P3 A 20 PSI"
+		alarmLevel = "Warning"
+	elseif activeScenario == "dualFailure" then
+		alarm = currentValve("V3") and "FALLA DOBLE · CIERRE INMEDIATO DE V3" or "SALIDA AISLADA · OPERACIÓN SUSPENDIDA"
+		alarmLevel = "Critical"
+	elseif activeScenario == "bypass" and currentValve("V4") and currentValve("V5") then
+		alarm = "BYPASS SIN REGULACIÓN · VIGILA P3"
+		alarmLevel = "Warning"
+	elseif currentValve("V6") then
+		alarm = "ALIVIO ABIERTO · PRESIÓN DEL SEPARADOR EN DESCENSO"
+		alarmLevel = "Warning"
+	elseif flowPercent == 0 then
 		alarm = "SIN FLUJO SIMULADO"
 	end
+
+	local profile = scenarios[activeScenario]
 	state:SetAttribute("Scenario", activeScenario)
-	state:SetAttribute("ScenarioTitle", scenarios[activeScenario].title)
-	state:SetAttribute("ScenarioDetail", scenarios[activeScenario].detail)
-	state:SetAttribute("PressureIn", math.floor(pIn * 10 + 0.5) / 10)
-	state:SetAttribute("PressureOut", math.floor(pOut * 10 + 0.5) / 10)
-	state:SetAttribute("FlowPercent", math.floor(flow + 0.5))
+	state:SetAttribute("ScenarioTitle", profile.title)
+	state:SetAttribute("ScenarioDetail", profile.detail)
+	state:SetAttribute("Objective", profile.objective)
+	setNumberAttribute("PressureSeparator", pSeparator)
+	setNumberAttribute("PressureWorker", pWorker)
+	setNumberAttribute("PressureOutlet", pOutlet)
+	state:SetAttribute("FlowPercent", math.floor(flowPercent + 0.5))
 	state:SetAttribute("Alarm", alarm)
-	state:SetAttribute("Objective", activeScenario == "stable" and "Mantén M2 entre 29 y 44 PSI; V1 y V2 abiertas." or scenarios[activeScenario].detail)
-	state:SetAttribute("Recovered", overpressureRecovered)
+	state:SetAttribute("AlarmLevel", alarmLevel)
 end
 
 local function applyValve(id, isOpen)
@@ -79,13 +133,12 @@ local function setScenario(id)
 	local profile = scenarios[id]
 	if not profile then return end
 	activeScenario = id
-	pIn = profile.inlet
-	pOut = profile.outlet
-	warning = ""
-	overpressureRecovered = false
-	reliefElapsed = 0
-	for valveId, isOpen in pairs(profile.valves) do
-		applyValve(valveId, isOpen)
+	-- Los manómetros nunca muestran más de 250 PSI, incluso al iniciar una falla.
+	pSeparator = math.min(profile.separator, 250)
+	pWorker = profile.worker
+	pOutlet = profile.outlet
+	for valveId in pairs(valveNames) do
+		applyValve(valveId, profile.valves[valveId] == true)
 	end
 	writeState()
 end
@@ -93,7 +146,7 @@ end
 local function connectValves(model)
 	for _, instance in ipairs(model:GetDescendants()) do
 		if instance:IsA("BasePart") then
-			local id = instance:GetAttribute("ValveId")	
+			local id = instance:GetAttribute("ValveId")
 			if id and valveNames[id] then
 				valveParts[id] = instance
 				valveBaseFrames[id] = instance.CFrame
@@ -103,8 +156,7 @@ local function connectValves(model)
 						local character = player.Character
 						local root = character and character:FindFirstChild("HumanoidRootPart")
 						if not root or (root.Position - instance.Position).Magnitude > prompt.MaxActivationDistance + 2 then return end
-						applyValve(id, not (instance:GetAttribute("ValveOpen") == true))
-						warning = ""
+						applyValve(id, not currentValve(id))
 						writeState()
 					end)
 				end
@@ -113,17 +165,30 @@ local function connectValves(model)
 	end
 end
 
-local function updateWorldGauges()
-	local model = Workspace:FindFirstChild("GLPSimulator")
-	if not model then return end
+local function updateWorldGauges(model)
+	local readings = {P1 = pSeparator, P2 = pWorker, P3 = pOutlet}
 	for _, item in ipairs(model:GetDescendants()) do
 		if item:IsA("SurfaceGui") and item.Name == "Dial" then
-			local gaugeId = item:GetAttribute("GaugeId")
-			local value = gaugeId == "M1" and pIn or pOut
-			local needle = item:FindFirstChild("Needle")
-			local reading = item:FindFirstChild("Reading")
-			if needle then needle.Rotation = 135 - math.clamp(value / 100, 0, 1) * 270 end
-			if reading then reading.Text = string.format("%.1f PSI", value) end
+			local id = item:GetAttribute("GaugeId")
+			local value = readings[id]
+			if value then
+				local maximum = item:GetAttribute("Maximum") or 250
+				local fraction = math.clamp(value / maximum, 0, 1)
+				local angle = math.rad(135 + fraction * 270)
+				local needle = item:FindFirstChild("Needle")
+				local reading = item:FindFirstChild("Reading")
+				if needle then
+					needle.Position = UDim2.fromOffset(200 + math.cos(angle) * 56, 196 + math.sin(angle) * 56)
+					needle.Rotation = math.deg(angle)
+				end
+				if reading then reading.Text = string.format("%.1f PSI", value) end
+			end
+		elseif item:IsA("BasePart") and item:GetAttribute("GasBubble") then
+			local base = item:GetAttribute("BasePosition")
+			local phase = item:GetAttribute("Phase") or 0
+			if base then
+				item.Position = base + Vector3.new(0, math.sin(elapsedTotal * 1.4 + phase) * 0.045, 0)
+			end
 		end
 	end
 end
@@ -134,43 +199,57 @@ function SimulationService.Start(model)
 		if typeof(id) == "string" and scenarios[id] then setScenario(id) end
 	end)
 	setScenario("stable")
+
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
+		elapsedTotal += dt
 		if elapsed < 0.2 then return end
 		local step = elapsed
 		elapsed = 0
 		local profile = scenarios[activeScenario]
-		local v1 = valveParts.V1 and valveParts.V1:GetAttribute("ValveOpen") == true
-		local v2 = valveParts.V2 and valveParts.V2:GetAttribute("ValveOpen") == true
-		local v3 = valveParts.V3 and valveParts.V3:GetAttribute("ValveOpen") == true
-		local v4 = valveParts.V4 and valveParts.V4:GetAttribute("ValveOpen") == true
-		local targetIn = profile.inlet
-		local targetOut = profile.outlet
-		flow = v1 and v2 and 100 or 0
-		warning = ""
-		if activeScenario == "overpressure" then
-			if v3 and v2 then
-				warning = "SECUENCIA: CIERRA V2 ANTES DEL ALIVIO"
-			elseif v3 and not v2 then
-				reliefElapsed += step
-				targetOut = 8
-				flow = 35
-				if reliefElapsed >= 2.5 then overpressureRecovered = true end
-			elseif overpressureRecovered then
-				targetOut = 36.3
-			end
+		local inletOpen = currentValve("V1")
+		local workerRouteOpen = currentValve("V2")
+		local townOutletOpen = currentValve("V3")
+		local bypassOpen = currentValve("V4") and currentValve("V5")
+		local reliefOpen = currentValve("V6")
+		local mainFlow = inletOpen and workerRouteOpen
+		local bypassFlow = inletOpen and bypassOpen and not workerRouteOpen
+
+		local targetSeparator = inletOpen and profile.separator or 0
+		if targetSeparator > 250 and pSeparator >= 249.5 then
+			applyValve("V6", true)
+			reliefOpen = true
 		end
-		if activeScenario == "lowpressure" and v1 then targetOut = 36.3 end
-		if activeScenario == "bypass" and not v4 then targetOut = 36.3 end
-		if v4 then targetOut = math.max(targetOut, 64); flow = v1 and v2 and 125 or 0 end
-		if not v1 or not v2 then targetOut = math.min(targetOut, 8); flow = 0 end
-		if v3 and not (activeScenario == "overpressure" and v2) then targetOut = math.min(targetOut, 8); flow = math.min(flow, 35) end
-		local alpha = 1 - math.exp(-step * 1.25)
-		pIn += (targetIn - pIn) * alpha
-		pOut += (targetOut - pOut) * alpha
+		if reliefOpen then
+			targetSeparator = activeScenario == "separatorOverpressure" and math.min(targetSeparator, 245) or 0
+		end
+
+		local targetWorker = (inletOpen and workerRouteOpen) and profile.worker or 0
+		local targetOutlet = mainFlow and profile.outlet or 0
+		if bypassFlow then targetOutlet = profile.separator end
+		if activeScenario == "dualFailure" and inletOpen then
+			targetWorker = 250
+			targetOutlet = 250
+		end
+		if activeScenario == "separatorOverpressure" and reliefOpen then
+			targetWorker = 20
+			targetOutlet = 20
+		end
+		if not townOutletOpen then flowPercent = 0
+		elseif bypassFlow then flowPercent = 100
+		elseif mainFlow then flowPercent = 100
+		else flowPercent = 0 end
+
+		local alpha = 1 - math.exp(-step * 1.1)
+		pSeparator += (targetSeparator - pSeparator) * alpha
+		pWorker += (targetWorker - pWorker) * alpha
+		pOutlet += (targetOutlet - pOutlet) * alpha
+		pSeparator = math.clamp(pSeparator, 0, 250)
+		pWorker = math.clamp(pWorker, 0, 250)
+		pOutlet = math.clamp(pOutlet, 0, 250)
 		writeState()
-		updateWorldGauges()
+		updateWorldGauges(model)
 	end)
 end
 

@@ -23,13 +23,14 @@ No publiques el lugar desde Studio hasta revisar la escena y guardar el proyecto
 
 ## Interacción y simulación didáctica
 
-- Pulsa **M** para abrir o cerrar el panel de telemetría; desde allí se escogen cuatro escenarios.
+- Pulsa **M** para abrir o cerrar el panel de telemetría y escoger cualquiera de cinco escenarios.
 - Acércate a una válvula y pulsa **E** cuando aparezca la indicación para abrirla o cerrarla.
-- Los manómetros M1 y M2 animan la aguja y muestran la presión simulada; el panel presenta presión, caudal normalizado, alarmas y estado de cada válvula.
-- Los valores son de entrenamiento y no representan una instalación real.
+- Los tres manómetros P1, P2 y P3 animan una aguja sobre una escala curva de 0–250 PSI. El panel refleja la presión a la salida del separador, después del trabajador y después del monitor.
+- Escenarios disponibles: operación estable, sobrepresión del separador, falla del trabajador, falla de ambos reguladores y operación por bypass.
+- Los valores y comportamientos son didácticos; no representan controles certificados ni deben usarse para operar una instalación real.
 
 ## Alcance de la etapa
 
-La instalación incluye dos tanques horizontales rotulados como 2.000 galones, sobre apoyos cortos junto al suelo, tubería amarilla, separador vertical compacto, dos reguladores, manómetros montados más cerca de la línea, válvulas interactuables, línea de bypass, bastidor, caseta, cerramiento y punto de aparición del operador. Las válvulas permiten cortar o restablecer el paso en el modelo didáctico; las agujas reaccionan a la presión simulada. La interfaz final y las texturas se añadirán cuando estén disponibles.
+La instalación incluye dos tanques horizontales ampliados y apoyados junto al suelo, una línea amarilla de alimentación común, un separador vertical con visor de inspección y drenaje, regulador trabajador, regulador monitor, tres manómetros montados cerca de la tubería, válvulas interactivas, línea de bypass, bastidor, caseta, cerramiento y punto de aparición del operador. En la práctica de sobrepresión, el indicador P1 queda limitado a 250 PSI y el alivio didáctico se abre al alcanzar ese umbral. En la práctica de falla del trabajador, P2 sube mientras el monitor sostiene P3 cerca de 20 PSI; con falla doble, P3 llega al límite y la interfaz pide aislar la salida. La interfaz final y las texturas se añadirán cuando estén disponibles.
 
 La geometría es procedural y sirve como base editable. Las dimensiones son proporciones visuales derivadas de las fotos, no planos certificados ni especificaciones de ingeniería.
