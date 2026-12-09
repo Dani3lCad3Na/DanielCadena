@@ -470,7 +470,7 @@ local function buildStation(model)
   pipe(model, "Derivación bypass derecha", Vector3.new(bypassEndX, pipeY, bypassZ), Vector3.new(bypassEndX, pipeY, pipeZ), 0.34, C.Yellow)
   addValve(model, "V5", "V5 · Válvula giratoria bypass", Vector3.new(bypassValveX, pipeY, bypassZ), C.Blue, 0)
 
-  local bypassGaugeX = 10.5
+  local bypassGaugeX = 3.0
   pipe(model, "Toma de presión P4 bypass · subida", Vector3.new(bypassGaugeX, pipeY, bypassZ), Vector3.new(bypassGaugeX, 4.93, bypassZ), 0.11, C.Steel)
   addGauge(model, "P4", "P4 · BYPASS · 90° = 20 PSI", Vector3.new(bypassGaugeX, 5.62, bypassZ), 250, 0)
 
