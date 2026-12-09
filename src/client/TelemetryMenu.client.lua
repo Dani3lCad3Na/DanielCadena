@@ -224,6 +224,7 @@ local valveRows = {}
 local valveDefinitions = {
 	{ id = "V1", title = "V1 · Entrada al separador", description = "Aísla la alimentación que viene de los tanques." },
 	{ id = "V2", title = "V2 · Línea 1 · reguladores", description = "Aísla la ruta del trabajador y monitor." },
+	{ id = "V4", title = "V4 · Salida del monitor", description = "Aísla R2 antes del manómetro P3." },
 	{ id = "V5", title = "V5 · Válvula giratoria bypass", description = "90°=20 · 180°=120 · 270°=187 · 360°=250 PSI." },
 	{ id = "V3", title = "V3 · Emergencia al municipio", description = "Corte final de seguridad después de la unión." },
 	{ id = "V6", title = "Alivio del separador", description = "Apertura didáctica a 250 PSI." },
@@ -273,7 +274,7 @@ local function refresh()
 	end
 end
 
-for _, attributeName in ipairs({"Scenario", "ScenarioTitle", "ScenarioDetail", "Objective", "PressureSeparator", "PressureWorker", "PressureOutlet", "PressureBypass", "BypassAngle", "FlowPercent", "Alarm", "AlarmLevel", "Valve_V1", "Valve_V2", "Valve_V3", "Valve_V5", "Valve_V6"}) do
+for _, attributeName in ipairs({"Scenario", "ScenarioTitle", "ScenarioDetail", "Objective", "PressureSeparator", "PressureWorker", "PressureOutlet", "PressureBypass", "BypassAngle", "FlowPercent", "Alarm", "AlarmLevel", "Valve_V1", "Valve_V2", "Valve_V3", "Valve_V4", "Valve_V5", "Valve_V6"}) do
 	state:GetAttributeChangedSignal(attributeName):Connect(refresh)
 end
 refresh()

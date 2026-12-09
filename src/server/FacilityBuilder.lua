@@ -416,14 +416,7 @@ end
 local function buildStation(model)
   local pipeY = 4.05
   local pipeZ = 2.5
-  local bypassZ = -0.45
-
-  for _, x in {-19, -10, 0, 10, 19} do
-    for _, z in {-4.4, 4.4} do
-      box(model, "Pata de bastidor", Vector3.new(x, 2.65, z), Vector3.new(0.42, 4.0, 0.42), C.Yellow, M.Steel)
-      box(model, "Placa de apoyo", Vector3.new(x, 0.38, z), Vector3.new(1.05, 0.55, 1.05), C.Yellow, M.Steel)
-    end
-  end
+  local bypassZ = -2.5
 
   cylinder(model, "Separador vertical", Vector3.new(-12.5, 2.75, pipeZ), Vector3.new(0, 1, 0), 4.7, 1.75, C.Yellow, M.Steel)
   cylinder(model, "Tapa superior del separador", Vector3.new(-12.5, 5.15, pipeZ), Vector3.new(0, 1, 0), 0.35, 1.75, C.Yellow, M.Steel)
@@ -435,11 +428,11 @@ local function buildStation(model)
   pipe(model, "Entrada a separador", Vector3.new(-14.8, pipeY, pipeZ), Vector3.new(-12.5, pipeY, pipeZ), 0.52, C.Yellow)
   pipe(model, "Línea principal", Vector3.new(-12.5, pipeY, pipeZ), Vector3.new(20.0, pipeY, pipeZ), 0.55, C.Yellow)
 
-  for _, x in {-12.1, -10.1, -7.6, -4.5, -0.4, 3.8, 7.7, 11.0, 13.5, 16.3, 18.2, 19.6} do
+  for _, x in {-12.1, -10.1, -7.6, -4.5, -0.4, 3.8, 4.95, 6.25, 7.7, 11.0, 13.5, 16.3, 18.2, 19.6} do
     addFlange(model, x, pipeY, pipeZ, 0.42)
   end
 
-  for _, x in {-11.0, -7.0, -1.7, 5.6, 11.8, 15.1, 18.8} do
+  for _, x in {-11.0, -7.0, -1.7, 9.3, 11.8, 15.1, 18.8} do
     box(model, "Soporte de tubería", Vector3.new(x, 2.55, pipeZ), Vector3.new(0.24, 2.9, 0.24), C.Yellow, M.Steel)
     box(model, "Abrazadera de tubería", Vector3.new(x, 3.9, pipeZ), Vector3.new(0.72, 0.14, 0.72), C.Steel, M.Steel)
   end
@@ -463,6 +456,7 @@ local function buildStation(model)
   local bypassValveX = 1.0
   addValve(model, "V1", "V1 · Alimentación del separador", Vector3.new(-14.8, pipeY - 0.4, 1.0), C.Blue, 0)
   addValve(model, "V2", "V2 · Aislamiento de línea 1", Vector3.new(-7.6, pipeY, pipeZ), C.Blue, 0)
+  addValve(model, "V4", "V4 · Aislamiento de salida R2", Vector3.new(5.6, pipeY, pipeZ), C.Blue, 0)
   addValve(model, "V3", "V3 · Emergencia · salida al municipio", Vector3.new(16.3, pipeY, pipeZ), C.Blue, 0)
 
   local reliefPosition = Vector3.new(-12.5, 4.95, pipeZ)
@@ -476,10 +470,9 @@ local function buildStation(model)
   pipe(model, "Derivación bypass derecha", Vector3.new(bypassEndX, pipeY, bypassZ), Vector3.new(bypassEndX, pipeY, pipeZ), 0.34, C.Yellow)
   addValve(model, "V5", "V5 · Válvula giratoria bypass", Vector3.new(bypassValveX, pipeY, bypassZ), C.Blue, 0)
 
-  local bypassGaugeX = 9.5
+  local bypassGaugeX = 10.5
   pipe(model, "Toma de presión P4 bypass · subida", Vector3.new(bypassGaugeX, pipeY, bypassZ), Vector3.new(bypassGaugeX, 4.93, bypassZ), 0.11, C.Steel)
-  pipe(model, "Toma de presión P4 bypass · brazo", Vector3.new(bypassGaugeX, 4.93, bypassZ), Vector3.new(bypassGaugeX, 4.93, 0.85), 0.11, C.Steel)
-  addGauge(model, "P4", "P4 · BYPASS · 90° = 20 PSI", Vector3.new(bypassGaugeX, 5.62, 0.85), 250, 0)
+  addGauge(model, "P4", "P4 · BYPASS · 90° = 20 PSI", Vector3.new(bypassGaugeX, 5.62, bypassZ), 250, 0)
 
   for _, x in {-5.3, -1.5, 4.7, 10.8} do
     box(model, "Soporte de tubería bypass", Vector3.new(x, 2.5, bypassZ), Vector3.new(0.22, 3.0, 0.22), C.Yellow, M.Steel)
